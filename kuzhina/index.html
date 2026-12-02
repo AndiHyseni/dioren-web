@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kuzhinat La Tarte</title>
+<!--
+  Faqja hyrëse e KUZHINËS (www.dioren-ks.com/barazimi/kuzhina/).
+  E njëjta si faqja kryesore, por e hap aplikacionin me ?hyrja=kuzhina: në hyrje dalin vetëm
+  "Kuzhina Aktash" dhe "Kuzhina Lakrishte". Ikonat merren nga dosja prind (../).
+-->
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kuzhina">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#006836">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
+<script>
+  // Linku i aplikacionit në Google Apps Script. Nëse publikohet ndonjëherë në një link tjetër, ndryshohet vetëm këtu.
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbzPKZDI45eaizmADj3UC1-zTdh87E4iwzekrpXlI2_F8F47FFQC263tqvLTL7y9CQIxAw/exec?hyrja=kuzhina';
+  var IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  // Aplikacioni i instaluar (iPhone dhe Android) e hap La Tarte brenda kësaj faqeje, pa shiritin e adresës.
+  // Aplikacioni nuk kërkon llogari Google (vetëm PIN), prandaj hapet edhe brenda kornizës.
+  // ?test=frame vetëm për provë në kompjuter: e hap aplikacionin brenda faqes pa e instaluar.
+  var FRAME_MODE = standalone || /[?&]test=frame/.test(location.search);
+</script>
+<style>
+  :root { --green: #006836; --cream: #f2e8d3; --cream-2: #f7f1e5; --ink: #352811; --ink-2: #5e4e36; --yellow: #fed12e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--cream-2); color: var(--ink); }
+  body { font: 500 16px/1.5 Montserrat, system-ui, -apple-system, sans-serif; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 32px 20px; }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  .logo { width: 112px; height: 112px; border-radius: 50%; display: block; margin: 0 auto 22px; box-shadow: 0 10px 30px rgba(0,104,54,.25); }
+  h1 { font: 600 38px/1 "Playfair Display", Georgia, serif; letter-spacing: .1em; margin: 0; color: var(--green); }
+  .slogan { font: italic 500 19px/1.3 "Playfair Display", Georgia, serif; color: var(--ink-2); margin: 10px 0 4px; }
+  .sub { color: var(--ink-2); font-size: 14px; margin: 0 0 28px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; border-radius: 16px; background: var(--green); color: #fff; font-weight: 700; font-size: 18px; text-decoration: none; }
+  .btn:active { background: #005e31; }
+  .help { margin-top: 26px; padding: 16px; border-radius: 14px; background: #fffdf8; border: 1px solid #e3d8bf; text-align: left; font-size: 14px; color: var(--ink-2); }
+  .help b { color: var(--ink); }
+  .help ol { margin: 8px 0 0; padding-left: 20px; }
+  .lines { display: flex; justify-content: center; gap: 5px; margin: 18px 0 0; }
+  .lines i { width: 5px; height: 22px; background: var(--green); opacity: .7; }
+  .hidden { display: none; }
+  /* Android i instaluar: aplikacioni brenda dritares, në gjithë ekranin */
+  body.framed { padding: 0; display: block; background: #0d1712; }
+  body.framed main { display: none; }
+  #appFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #0d1712; }
+  /* iPhone: hapësira e orës/baterisë lart mbetet me ngjyrën e kokës së aplikacionit */
+  body.framed { background: var(--green); }
+  body.framed #appFrame { top: env(safe-area-inset-top); height: calc(100% - env(safe-area-inset-top)); }
+  #frameHelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2; background: #fffdf8; color: var(--ink);
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100% - 32px); text-align: center; }
+  #frameHelp a { color: var(--green); font-weight: 700; }
+  .install { margin-top: 12px; background: #fffdf8; color: var(--green); border: 2px solid var(--green); }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="../icon-512.png" alt="LA TARTÈ">
+  <h1>LA TARTÈ</h1>
+  <p class="slogan">The taste you need.</p>
+  <p class="sub">Kuzhinat La Tarte</p>
+  <a class="btn" id="go" href="#">Hyr në aplikacion</a>
+  <button class="btn install hidden" id="installBtn" type="button">Instalo aplikacionin</button>
+
+  <div class="help hidden" id="iosHelp">
+    <b>Shtoje në ekranin kryesor të iPhone-it</b>
+    <ol>
+      <li>Prek butonin <b>Share</b> (katrori me shigjetë lart).</li>
+      <li>Zgjidh <b>Add to Home Screen</b>.</li>
+      <li>Prek <b>Add</b>. Ikona do të jetë logoja e La Tarte.</li>
+    </ol>
+  </div>
+  <div class="help hidden" id="androidHelp">
+    <b>Shtoje në ekranin kryesor</b>
+    <ol>
+      <li>Prek <b>⋮</b> lart djathtas në Chrome.</li>
+      <li>Zgjidh <b>Add to Home screen</b> (ose <b>Install app</b>).</li>
+      <li>Prek <b>Add</b>.</li>
+    </ol>
+  </div>
+  <div class="lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+</main>
+<script>
+  document.getElementById('go').href = APP_URL;
+  if (FRAME_MODE) {
+    // Aplikacioni i instaluar në Android: La Tarte hapet brenda kësaj dritareje, pa shiritin e adresës.
+    document.body.classList.add('framed');
+    var f = document.createElement('iframe');
+    f.id = 'appFrame'; f.src = APP_URL; f.title = 'Kuzhinat La Tarte';
+    f.setAttribute('allow', 'clipboard-write; fullscreen');
+    document.body.appendChild(f);
+    // Aplikacioni lajmëron kur hapet. Nëse pas 12 sekondash nuk është hapur (p.sh. pa internet),
+    // tregohet një lidhje që e hap drejtpërdrejt.
+    var gati = false;
+    window.addEventListener('message', function (e) { if (e.data && e.data.laTarte === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); } });
+    setTimeout(function () {
+      if (gati) return;
+      var help = document.createElement('div');
+      help.id = 'frameHelp';
+      help.innerHTML = 'Aplikacioni po vonon. <a href="#" id="reload">Provo përsëri</a> ose <a href="' + APP_URL + '">hape këtu</a>.';
+      document.body.appendChild(help);
+      document.getElementById('reload').onclick = function (ev) { ev.preventDefault(); location.reload(); };
+    }, 12000);
+  } else {
+    if (IS_IOS) document.getElementById('iosHelp').classList.remove('hidden');
+    else if (/Android/.test(navigator.userAgent)) document.getElementById('androidHelp').classList.remove('hidden');
+    // Chrome në Android/kompjuter: butoni "Instalo aplikacionin" kur Chrome e lejon instalimin.
+    var deferred = null, btn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.classList.remove('hidden'); });
+    btn.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; btn.classList.add('hidden'); }); });
+    window.addEventListener('appinstalled', function () { btn.classList.add('hidden'); });
+  }
+</script>
+</body>
+</html>
