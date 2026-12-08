@@ -94,6 +94,14 @@
 </main>
 <script>
   document.getElementById('go').href = APP_URL;
+  // "Open in app" nga Chrome e kalon këtë faqe në dritaren e aplikacionit pa e rihapur: atëherë e hapim RKS brenda faqes,
+  // që të mos dalë shiriti me adresën e Google (lidhja e drejtpërdrejtë del jashtë aplikacionit).
+  function eshteApp() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  if (!FRAME_MODE) {
+    document.getElementById('go').addEventListener('click', function (ev) { if (eshteApp()) { ev.preventDefault(); location.reload(); } });
+    if (window.matchMedia) { var mq = matchMedia('(display-mode: standalone)'); var ndrysho = function (e) { if (e.matches) location.reload(); };
+      if (mq.addEventListener) mq.addEventListener('change', ndrysho); else if (mq.addListener) mq.addListener(ndrysho); }
+  }
   if (FRAME_MODE) {
     document.body.classList.add('framed');
     var f = document.createElement('iframe');
