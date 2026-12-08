@@ -28,7 +28,10 @@
   var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   // Aplikacioni i instaluar (iPhone, Android, kompjuter) e hap Dioren Arka brenda kësaj faqeje, pa shiritin e adresës.
   // ?test=frame vetëm për provë: e hap aplikacionin brenda faqes pa e instaluar.
-  var FRAME_MODE = standalone || /[?&]test=frame/.test(location.search);
+  // ?pc=1: shkurtesa e kompjuterit (Chrome --app) e hap aplikacionin këtu brenda, pa "credentialless", që PIN-i të mbahet mend
+  // dhe njoftimet e kërkesave të agjentëve të dalin si njoftime të Windows-it (poshtë djathtas).
+  var PC_MODE = /[?&]pc=1/.test(location.search);
+  var FRAME_MODE = standalone || PC_MODE || /[?&]test=frame/.test(location.search);
 </script>
 <style>
   :root { --green: #8DC63F; --dark: #16210E; --action: #3D7716; --ink: #1b1f23; --ink-2: #4a525a; --page: #f4f5f7; }
@@ -96,8 +99,7 @@
     document.body.classList.add('framed');
     var f = document.createElement('iframe');
     f.id = 'appFrame'; f.title = 'Dioren Arka';
-    f.setAttribute('credentialless', '');
-    f.credentialless = true;
+    if (!PC_MODE) { f.setAttribute('credentialless', ''); f.credentialless = true; }
     f.setAttribute('allow', 'clipboard-write; fullscreen');
     f.src = APP_URL;
     document.body.appendChild(f);
@@ -114,6 +116,36 @@
       document.getElementById('reload').onclick = function (ev) { ev.preventDefault(); location.reload(); };
     }, 12000);
   }
+  /* ---------- Njoftimet (2026-12-08): aplikacioni dërgon { dioren: 'njoftim' } kur një agjent bën kërkesë për ofertë.
+     Kjo faqe e tregon si njoftim të sistemit (Windows poshtë djathtas, telefoni lart) kur dritarja s'është para syve.
+     Klikimi mbi njoftim e hap kërkesën te aplikacioni ({ dioren: 'hap' }). ---------- */
+  var swReg = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () {});
+  function teAplikacioni(msg) { // aplikacioni është brenda dy kornizave të Google-it: mesazhi dërgohet te të gjitha
+    var f = document.getElementById('appFrame'); if (!f) return;
+    (function dergo(w, n) { try { w.postMessage(msg, '*'); for (var i = 0; i < w.frames.length && n < 4; i++) dergo(w.frames[i], n + 1); } catch (e) {} })(f.contentWindow, 0);
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.dioren === 'hap') { window.focus(); teAplikacioni(e.data); } });
+  function lejeBtn() {
+    if (!('Notification' in window) || Notification.permission !== 'default' || document.getElementById('njLeje')) return;
+    var b = document.createElement('button');
+    b.id = 'njLeje'; b.type = 'button'; b.textContent = '🔔 Aktivizo njoftimet e kërkesave';
+    b.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:5;border:0;border-radius:999px;padding:10px 16px;background:#e8590c;color:#fff;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';
+    b.onclick = function () { Notification.requestPermission().then(function () { b.remove(); }); };
+    document.body.appendChild(b);
+  }
+  function tregoNjoftimin(d) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (document.visibilityState === 'visible' && document.hasFocus()) return; // dritarja para syve: mjafton njoftimi brenda aplikacionit
+    var opt = { body: d.teksti || '', tag: d.tag || 'dioren', icon: 'icon-192.png?v=2', badge: 'favicon-32.png?v=2', data: { id: d.id || '' }, requireInteraction: true };
+    if (swReg && swReg.showNotification) { swReg.showNotification(d.titulli || 'Dioren Arka', opt).catch(function () {}); return; }
+    try { var n = new Notification(d.titulli || 'Dioren Arka', opt); n.onclick = function () { window.focus(); n.close(); teAplikacioni({ dioren: 'hap', ku: 'kerkesa', id: d.id || '' }); }; } catch (e) {}
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.dioren === 'njoftime-po') lejeBtn();
+    else if (d.dioren === 'njoftim') tregoNjoftimin(d);
+  });
   var go = document.getElementById('go');
   go.href = APP_URL;
   go.addEventListener('click', function (ev) { ev.preventDefault(); hapAplikacionin(); });
