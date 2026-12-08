@@ -89,6 +89,65 @@
   </div>
   <div class="lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 </main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script>
+  /* ---------- Njoftimet në telefon dhe kompjuter (2026-12-08, version 47) ----------
+     Pajisja regjistrohet te Firebase (shërbimi falas i Google-it për njoftime) dhe "adresa" e saj (token) i jepet aplikacionit,
+     që e ruan te përdoruesi që ka hyrë. Njoftimet vijnë edhe kur aplikacioni është i mbyllur (sw.js i tregon).
+     Klikimi i njoftimit e hap aplikacionin te barazimi ({ laTarte: 'hap', ku: 'barazim', lokali, data }). */
+  // Kodet e lidhjes nga Firebase (projekti "la-tarte", Project settings > Your apps > Config). Janë publike, jo sekrete.
+  var FB_CONFIG = {
+    apiKey: 'AIzaSyBe4bhQt2negvsqfSWODpEsPXY6YRMRShg',
+    authDomain: 'la-tarte.firebaseapp.com',
+    projectId: 'la-tarte',
+    storageBucket: 'la-tarte.firebasestorage.app',
+    messagingSenderId: '264670119570',
+    appId: '1:264670119570:web:65426b45f2ce6f23bdc84b'
+  };
+  // Cloud Messaging > Web Push certificates > Key pair (çelësi publik)
+  var FB_VAPID = 'BL_Gz2jqdDqa_7IdzFninruAsPB11pVhQJW3Ayg8iM55kKvRVLiKdImDyUgpIZhhHK-t4Xvmvrz_wYE8ywGqwso';
+  var swReg = null, HAP_NE_FILLIM = null, njButoni = false;
+  try { var hq = /[?&]hap=([^&]+)/.exec(location.search); if (hq) HAP_NE_FILLIM = JSON.parse(decodeURIComponent(hq[1])); } catch (e) {}
+  var NJ_MUND = !!(FB_CONFIG && FB_VAPID && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window && window.firebase);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () {});
+  function teAplikacioni(msg) { // aplikacioni është brenda kornizave të Google-it: mesazhi dërgohet te të gjitha
+    var f = document.getElementById('appFrame'); if (!f) return;
+    (function dergo(w, n) { try { w.postMessage(msg, '*'); for (var i = 0; i < w.frames.length && n < 4; i++) dergo(w.frames[i], n + 1); } catch (e) {} })(f.contentWindow, 0);
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.laTarte === 'hap') { window.focus(); teAplikacioni(e.data); } });
+  function njPajisja() {
+    var ua = navigator.userAgent, m;
+    var os = (m = /Android [\d.]+/.exec(ua)) ? m[0] : /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Windows NT/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : 'Pajisje';
+    var br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    return os + (br ? ' · ' + br : '') + (standalone ? ' · aplikacion' : '');
+  }
+  function njMerrToken() {
+    if (!NJ_MUND || Notification.permission !== 'granted') return;
+    if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    navigator.serviceWorker.ready.then(function (reg) {
+      return firebase.messaging().getToken({ vapidKey: FB_VAPID, serviceWorkerRegistration: reg });
+    }).then(function (t) { if (t) teAplikacioni({ laTarte: 'fcm', token: t, pajisja: njPajisja() }); })
+      .catch(function (e) { console.warn('Njoftimet:', e); });
+  }
+  function njLejeBtn() {
+    if (!NJ_MUND || Notification.permission !== 'default' || document.getElementById('njLeje')) return;
+    var b = document.createElement('button');
+    b.id = 'njLeje'; b.type = 'button'; b.textContent = '🔔 Aktivizo njoftimet';
+    b.style.cssText = 'position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:5;border:0;border-radius:999px;padding:11px 18px;background:#FED12E;color:#352811;font:700 14px Montserrat,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
+    b.onclick = function () { Notification.requestPermission().then(function (p) { b.remove(); if (p === 'granted') njMerrToken(); }); };
+    document.body.appendChild(b);
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.laTarte !== 'njoftime') return;
+    // Aplikacioni sapo hapi seancën e një përdoruesi: pajisja i lidhet atij; butoni vetëm për rolet që marrin njoftime.
+    var old = document.getElementById('njLeje'); if (old && !d.butoni) old.remove();
+    if (d.butoni) njLejeBtn();
+    njMerrToken();
+    if (HAP_NE_FILLIM) { var x = HAP_NE_FILLIM; HAP_NE_FILLIM = null; setTimeout(function () { teAplikacioni(x); }, 300); }
+  });
+</script>
 <script>
   document.getElementById('go').href = APP_URL;
   if (FRAME_MODE) {
@@ -101,7 +160,11 @@
     // Aplikacioni lajmëron kur hapet. Nëse pas 12 sekondash nuk është hapur (p.sh. pa internet),
     // tregohet një lidhje që e hap drejtpërdrejt.
     var gati = false;
-    window.addEventListener('message', function (e) { if (e.data && e.data.laTarte === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); } });
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.laTarte === 'gati') {
+        gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove();
+      }
+    });
     setTimeout(function () {
       if (gati) return;
       var help = document.createElement('div');
