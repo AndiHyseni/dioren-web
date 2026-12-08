@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dioren Agjentët</title>
+<!--
+  Faqja hyrëse e AGJENTËVE TË SHITJES (www.dioren-ks.com/arka/agjentet/).
+  E njëjta si faqja kryesore, por e hap aplikacionin me ?hyrja=agjent: në hyrje dalin vetëm agjentët e shitjes,
+  secili me PIN-in e vet; ata shohin vetëm Promocionet dhe Kërkesat për ofertë. Ikonat merren nga dosja prind (../).
+-->
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png?v=2">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dioren Agjentët">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16210E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  // Linku i aplikacionit në Google Apps Script, me hyrjen e agjentëve. Nëse publikohet ndonjëherë në një link tjetër, ndryshohet vetëm këtu.
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbyyB2E36i4wWhzGeYpEUbXi-z-mDElIR3sbWdNmBqB2_w5fnH-5kRu-63Yz1kReDs_vcA/exec?hyrja=agjent';
+  var IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  // ?test=frame vetëm për provë: e hap aplikacionin brenda faqes pa e instaluar.
+  var FRAME_MODE = standalone || /[?&]test=frame/.test(location.search);
+</script>
+<style>
+  :root { --green: #8DC63F; --dark: #16210E; --action: #3D7716; --ink: #1b1f23; --ink-2: #4a525a; --page: #f4f5f7; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--page); color: var(--ink); }
+  body { font: 400 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 32px 20px; -webkit-font-smoothing: antialiased; }
+  main { width: 100%; max-width: 400px; text-align: center; }
+  .logo { width: 112px; height: 112px; border-radius: 50%; display: block; margin: 0 auto 22px; box-shadow: 0 10px 28px rgba(61,119,22,.28); }
+  h1 { font: 700 28px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.02em; margin: 0; }
+  .sub { color: var(--ink-2); font-size: 14px; margin: 6px 0 28px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px; border-radius: 10px; border: 0; background: var(--action); color: #fff; font: 600 17px/1 Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  .btn:hover { background: #33660f; }
+  .help { margin-top: 24px; padding: 16px; border-radius: 10px; background: #fff; border: 1px solid #e5e7eb; text-align: left; font-size: 14px; color: var(--ink-2); }
+  .help b { color: var(--ink); }
+  .help ol { margin: 8px 0 0; padding-left: 20px; }
+  .foot { margin-top: 22px; font-size: 12px; color: #8b9299; }
+  .hidden { display: none; }
+  body.framed { padding: 0; display: block; background: var(--dark); }
+  body.framed main { display: none; }
+  #appFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--dark); }
+  body.framed #appFrame { top: env(safe-area-inset-top); height: calc(100% - env(safe-area-inset-top)); }
+  #frameHelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2; background: #fff; color: var(--ink);
+    border-radius: 10px; padding: 10px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100% - 32px); text-align: center; }
+  #frameHelp a { color: var(--action); font-weight: 700; }
+  .install { margin-top: 12px; background: #fff; color: var(--action); border: 2px solid var(--action); }
+  .install:hover { background: #f1f7e9; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="../icon-512.png?v=2" alt="Dioren Food Industry">
+  <h1>Dioren Agjentët</h1>
+  <p class="sub">Promocionet · Kërkesat për ofertë</p>
+  <a class="btn" id="go" href="#">Hyr në aplikacion</a>
+  <button class="btn install hidden" id="installBtn" type="button">Instalo aplikacionin</button>
+
+  <div class="help hidden" id="iosHelp">
+    <b>Shtoje në ekranin kryesor të iPhone-it</b>
+    <ol>
+      <li>Prek butonin <b>Share</b> (katrori me shigjetë lart).</li>
+      <li>Zgjidh <b>Add to Home Screen</b>.</li>
+      <li>Prek <b>Add</b>. Ikona do të jetë logoja e Dioren.</li>
+    </ol>
+  </div>
+  <div class="help hidden" id="androidHelp">
+    <b>Shtoje në ekranin kryesor</b>
+    <ol>
+      <li>Prek <b>⋮</b> lart djathtas në Chrome.</li>
+      <li>Zgjidh <b>Add to Home screen</b> (ose <b>Install app</b>).</li>
+      <li>Prek <b>Add</b>.</li>
+    </ol>
+  </div>
+  <p class="foot">Dioren Food Industry · vetëm për agjentët e shitjes · qasje me PIN personal</p>
+</main>
+<script>
+  // Si faqja kryesore: aplikacioni hapet brenda kësaj faqeje (pa llogarinë Google të telefonit; Chrome me "credentialless").
+  function hapAplikacionin() {
+    if (document.getElementById('appFrame')) return;
+    document.body.classList.add('framed');
+    var f = document.createElement('iframe');
+    f.id = 'appFrame'; f.title = 'Dioren Agjentët';
+    f.setAttribute('credentialless', '');
+    f.credentialless = true;
+    f.setAttribute('allow', 'clipboard-write; fullscreen');
+    f.src = APP_URL;
+    document.body.appendChild(f);
+    var gati = false;
+    window.addEventListener('message', function (e) { if (e.data && e.data.dioren === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); } });
+    setTimeout(function () {
+      if (gati) return;
+      var help = document.createElement('div');
+      help.id = 'frameHelp';
+      help.innerHTML = 'Aplikacioni po vonon. <a href="#" id="reload">Provo përsëri</a> ose <a href="' + APP_URL + '">hape këtu</a>.';
+      document.body.appendChild(help);
+      document.getElementById('reload').onclick = function (ev) { ev.preventDefault(); location.reload(); };
+    }, 12000);
+  }
+  var go = document.getElementById('go');
+  go.href = APP_URL;
+  go.addEventListener('click', function (ev) { ev.preventDefault(); hapAplikacionin(); });
+  if (FRAME_MODE) {
+    hapAplikacionin();
+  } else {
+    if (IS_IOS) document.getElementById('iosHelp').classList.remove('hidden');
+    else if (/Android/.test(navigator.userAgent)) document.getElementById('androidHelp').classList.remove('hidden');
+    var deferred = null, btn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.classList.remove('hidden'); });
+    btn.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; btn.classList.add('hidden'); }); });
+    window.addEventListener('appinstalled', function () { btn.classList.add('hidden'); });
+  }
+</script>
+</body>
+</html>
