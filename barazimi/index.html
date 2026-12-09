@@ -183,5 +183,102 @@
     window.addEventListener('appinstalled', function () { btn.classList.add('hidden'); });
   }
 </script>
+<script>
+  /* ---------- Hyrja me Face ID / gjurmë gishti (2026-12-09, version 64) ----------
+     Telefoni e njeh fytyrën ose gishtin vetë dhe nënshkruan "sfidën" e aplikacionit me një çelës që s'del kurrë nga telefoni.
+     Aplikacioni ruan vetëm çelësin publik. Kjo faqe e bën pyetjen sepse Google nuk e lejon Face ID brenda kornizave të veta.
+     Mesazhet: app → {pk-hyrja, sfide} (ekrani i hyrjes), {pk-ofro, emri, mund} (pas hyrjes me PIN), {pk-ok, id, emri};
+     faqja → app: {pk-pohim, pohim}, {pk-regjistro, k}, {pk-gabim, mesazh}. */
+  var PK_KEY = 'lt_pk_v1', pkSfide = null, pkOfro = null;
+  var PK_MUND = FRAME_MODE && !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  function pkLista() { try { return JSON.parse(localStorage.getItem(PK_KEY) || '[]'); } catch (e) { return []; } }
+  function pkRuaj(l) { try { localStorage.setItem(PK_KEY, JSON.stringify(l)); } catch (e) {} }
+  function b64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64uDec(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var t = atob(s), b = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }
+  function gjej(b, seq, nga) { for (var i = nga || 0; i <= b.length - seq.length; i++) { for (var j = 0; j < seq.length && b[i + j] === seq[j]; j++); if (j === seq.length) return i; } return -1; }
+  /** x, y të çelësit publik P-256 nga përgjigjja e telefonit. */
+  function pkXY(resp) {
+    try {
+      if (resp.getPublicKey) { var k = new Uint8Array(resp.getPublicKey()); if (k.length >= 65 && k[k.length - 65] === 4) return { x: b64u(k.slice(-64, -32)), y: b64u(k.slice(-32)) }; }
+    } catch (e) {}
+    var ad = null;
+    try { if (resp.getAuthenticatorData) ad = new Uint8Array(resp.getAuthenticatorData()); } catch (e) {}
+    if (!ad) { // CBOR: … "authData" (0x68 + 8 shkronja) pastaj bajtët
+      var att = new Uint8Array(resp.attestationObject), m = gjej(att, [0x68, 0x61, 0x75, 0x74, 0x68, 0x44, 0x61, 0x74, 0x61]);
+      if (m < 0) return null; var i = m + 9, len;
+      if (att[i] === 0x58) { len = att[i + 1]; i += 2; } else if (att[i] === 0x59) { len = (att[i + 1] << 8) | att[i + 2]; i += 3; } else return null;
+      ad = att.slice(i, i + len);
+    }
+    var cl = (ad[53] << 8) | ad[54], cose = ad.slice(55 + cl), ix = gjej(cose, [0x21, 0x58, 0x20]), iy = gjej(cose, [0x22, 0x58, 0x20]);
+    if (ix < 0 || iy < 0) return null;
+    return { x: b64u(cose.slice(ix + 3, ix + 35)), y: b64u(cose.slice(iy + 3, iy + 35)) };
+  }
+  function pkBtn(id, tekst, ngjyra, pozita, klik, mbyll) {
+    var old = document.getElementById(id); if (old) old.remove();
+    if (!tekst) return;
+    var w = document.createElement('div'); w.id = id;
+    w.style.cssText = 'position:fixed;' + pozita + 'bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px;align-items:center';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = tekst;
+    b.style.cssText = 'border:0;border-radius:999px;padding:12px 20px;background:' + ngjyra + ';color:' + (ngjyra === '#FED12E' ? '#352811' : '#fff') + ';font:700 15px Montserrat,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
+    b.onclick = klik; w.appendChild(b);
+    if (mbyll) {
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Jo tani');
+      x.style.cssText = 'border:0;border-radius:50%;width:34px;height:34px;background:#fffdf8;color:#352811;font:700 18px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
+      x.onclick = mbyll; w.appendChild(x);
+    }
+    document.body.appendChild(w);
+  }
+  function pkGabim(e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return; // e anuloi vetë
+    teAplikacioni({ laTarte: 'pk-gabim', mesazh: 'Face ID: ' + ((e && e.message) || e) });
+  }
+  function pkHyrBtn() {
+    var l = pkLista();
+    if (!PK_MUND || !pkSfide || !l.length) return pkBtn('pkHyr', null);
+    pkBtn('pkHyr', '🙂 Hyr me Face ID', '#006836', 'left:50%;transform:translateX(-50%);', function () {
+      var sf = pkSfide; if (!sf) return;
+      navigator.credentials.get({ publicKey: {
+        challenge: b64uDec(sf), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+        allowCredentials: pkLista().map(function (c) { return { type: 'public-key', id: b64uDec(c.id) }; })
+      } }).then(function (c) {
+        pkSfide = null; pkBtn('pkHyr', null);
+        teAplikacioni({ laTarte: 'pk-pohim', pohim: { id: b64u(c.rawId), cd: b64u(c.response.clientDataJSON), ad: b64u(c.response.authenticatorData), sig: b64u(c.response.signature) } });
+      }).catch(pkGabim);
+    });
+  }
+  function pkOfroBtn() {
+    var o = pkOfro;
+    if (!o || !o.mund || !PK_MUND) return pkBtn('pkAkt', null);
+    var l = pkLista(), jo = Number(localStorage.getItem('lt_pk_jo_' + o.emri) || 0);
+    if (l.some(function (c) { return c.emri === o.emri; }) || Date.now() - jo < 30 * 864e5) return pkBtn('pkAkt', null);
+    var shfaq = function () {
+      pkBtn('pkAkt', '🙂 Aktivizo Face ID', '#006836', 'right:16px;', function () {
+        var uid = new Uint8Array(16), ch = new Uint8Array(32); crypto.getRandomValues(uid); crypto.getRandomValues(ch);
+        navigator.credentials.create({ publicKey: {
+          rp: { name: 'La Tarte', id: location.hostname }, user: { id: uid, name: o.emri, displayName: o.emri }, challenge: ch,
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }], timeout: 60000, attestation: 'none',
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }
+        } }).then(function (c) {
+          var xy = pkXY(c.response);
+          if (!xy) throw new Error('Ky telefon nuk e dha çelësin në formën e duhur.');
+          pkBtn('pkAkt', null);
+          teAplikacioni({ laTarte: 'pk-regjistro', k: { id: b64u(c.rawId), x: xy.x, y: xy.y, pajisja: njPajisja() } });
+        }).catch(pkGabim);
+      }, function () { localStorage.setItem('lt_pk_jo_' + o.emri, String(Date.now())); pkBtn('pkAkt', null); });
+    };
+    if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ka) { if (ka && pkOfro === o) shfaq(); }, function () {});
+    else shfaq();
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.laTarte === 'pk-hyrja') { pkSfide = d.sfide || null; if (pkSfide) { pkOfro = null; pkBtn('pkAkt', null); } pkHyrBtn(); }
+    else if (d.laTarte === 'pk-ofro') { pkOfro = d; pkOfroBtn(); }
+    else if (d.laTarte === 'pk-harro' && d.id) { pkRuaj(pkLista().filter(function (c) { return c.id !== d.id; })); pkHyrBtn(); }
+    else if (d.laTarte === 'pk-ok' && d.emri) {
+      if (d.id) { var l = pkLista().filter(function (c) { return c.id !== d.id; }); l.push({ id: d.id, emri: d.emri }); pkRuaj(l); }
+      pkOfroBtn();
+    }
+  });
+</script>
 </body>
 </html>
