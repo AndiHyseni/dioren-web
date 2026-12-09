@@ -187,8 +187,9 @@
   /* ---------- Hyrja me Face ID / gjurmë gishti (2026-12-09, version 64) ----------
      Telefoni e njeh fytyrën ose gishtin vetë dhe nënshkruan "sfidën" e aplikacionit me një çelës që s'del kurrë nga telefoni.
      Aplikacioni ruan vetëm çelësin publik. Kjo faqe e bën pyetjen sepse Google nuk e lejon Face ID brenda kornizave të veta.
-     Mesazhet: app → {pk-hyrja, sfide} (ekrani i hyrjes), {pk-ofro, emri, mund} (pas hyrjes me PIN), {pk-ok, id, emri};
-     faqja → app: {pk-pohim, pohim}, {pk-regjistro, k}, {pk-gabim, mesazh}. */
+     Version 66 (pronari): pa buton "Hyr me Face ID" — prekja e emrit në aplikacion e nis skanimin vetë (3 prova, pastaj PIN).
+     Mesazhet: app → {pk-kush} (ekrani i hyrjes), {pk-provo, emri, sfide}, {pk-ofro, emri, mund} (pas hyrjes me PIN), {pk-ok, id, emri}, {pk-harro, id};
+     faqja → app: {pk-lista, emrat}, {pk-pohim, pohim}, {pk-deshtoi, arsye}, {pk-regjistro, k}, {pk-gabim, mesazh}. */
   var PK_KEY = 'lt_pk_v1', pkSfide = null, pkOfro = null;
   var PK_MUND = FRAME_MODE && !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
   function pkLista() { try { return JSON.parse(localStorage.getItem(PK_KEY) || '[]'); } catch (e) { return []; } }
@@ -232,19 +233,40 @@
     if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return; // e anuloi vetë
     teAplikacioni({ laTarte: 'pk-gabim', mesazh: 'Face ID: ' + ((e && e.message) || e) });
   }
-  function pkHyrBtn() {
-    var l = pkLista();
-    if (!PK_MUND || !pkSfide || !l.length) return pkBtn('pkHyr', null);
-    pkBtn('pkHyr', '🙂 Hyr me Face ID', '#006836', 'left:50%;transform:translateX(-50%);', function () {
-      var sf = pkSfide; if (!sf) return;
-      navigator.credentials.get({ publicKey: {
-        challenge: b64uDec(sf), rpId: location.hostname, userVerification: 'required', timeout: 60000,
-        allowCredentials: pkLista().map(function (c) { return { type: 'public-key', id: b64uDec(c.id) }; })
-      } }).then(function (c) {
-        pkSfide = null; pkBtn('pkHyr', null);
-        teAplikacioni({ laTarte: 'pk-pohim', pohim: { id: b64u(c.rawId), cd: b64u(c.response.clientDataJSON), ad: b64u(c.response.authenticatorData), sig: b64u(c.response.signature) } });
-      }).catch(pkGabim);
+  /** Emrat që kanë Face ID në këtë pajisje (aplikacioni skanon vetëm për ta). */
+  function pkDergoListen() {
+    var em = [];
+    if (PK_MUND) pkLista().forEach(function (c) { if (em.indexOf(c.emri) < 0) em.push(c.emri); });
+    teAplikacioni({ laTarte: 'pk-lista', emrat: em });
+  }
+  /** Butonat e padukshëm sipër emrave me Face ID: prekja ndodh te kjo faqe, ndaj iPhone hap Face ID direkt (pa "Use Passkey"). */
+  function pkVende(d) {
+    Array.prototype.slice.call(document.querySelectorAll('.pkTap')).forEach(function (b) { b.remove(); });
+    var f = document.getElementById('appFrame'); if (!f || !PK_MUND || !d.vende || !d.vende.length) return;
+    var r = f.getBoundingClientRect(), offY = Math.max(0, r.height - (d.h || r.height)), offX = Math.max(0, r.width - (d.w || r.width)) / 2;
+    d.vende.forEach(function (v) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pkTap'; b.setAttribute('aria-label', v.emri + ' – Face ID');
+      b.style.cssText = 'position:fixed;z-index:7;margin:0;padding:0;border:0;background:transparent;-webkit-tap-highlight-color:transparent;cursor:pointer;' +
+        'left:' + (r.left + offX + v.x) + 'px;top:' + (r.top + offY + v.y) + 'px;width:' + v.w + 'px;height:' + v.h + 'px';
+      b.onclick = function () {
+        if (!pkSfide) { teAplikacioni({ laTarte: 'pk-deshtoi', arsye: 'pa-sfide' }); return; }
+        teAplikacioni({ laTarte: 'pk-filloi', emri: v.emri });
+        Array.prototype.slice.call(document.querySelectorAll('.pkTap')).forEach(function (x) { x.remove(); });
+        pkProvo(v.emri, pkSfide); // menjëherë, brenda prekjes
+      };
+      document.body.appendChild(b);
     });
+  }
+  /** Skanimi për një përdorues (kërkesë nga aplikacioni kur preket emri). */
+  function pkProvo(emri, sf) {
+    var ids = pkLista().filter(function (c) { return c.emri === emri; });
+    if (!PK_MUND || !ids.length || !sf) { teAplikacioni({ laTarte: 'pk-deshtoi', arsye: 'pa' }); return; }
+    navigator.credentials.get({ publicKey: {
+      challenge: b64uDec(sf), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+      allowCredentials: ids.map(function (c) { return { type: 'public-key', id: b64uDec(c.id) }; })
+    } }).then(function (c) {
+      teAplikacioni({ laTarte: 'pk-pohim', pohim: { id: b64u(c.rawId), cd: b64u(c.response.clientDataJSON), ad: b64u(c.response.authenticatorData), sig: b64u(c.response.signature) } });
+    }).catch(function (e) { teAplikacioni({ laTarte: 'pk-deshtoi', arsye: (e && e.name) || 'gabim' }); });
   }
   function pkOfroBtn() {
     var o = pkOfro;
@@ -273,9 +295,12 @@
   }
   window.addEventListener('message', function (e) {
     var d = e.data || {};
-    if (d.laTarte === 'pk-hyrja') { pkSfide = d.sfide || null; if (pkSfide) { pkOfro = null; pkBtn('pkAkt', null); } pkHyrBtn(); }
+    if (d.laTarte === 'pk-hyrja') { pkSfide = d.sfide || null; if (pkSfide) { pkOfro = null; pkBtn('pkAkt', null); } }
+    else if (d.laTarte === 'pk-kush') { pkOfro = null; pkBtn('pkAkt', null); pkDergoListen(); }
+    else if (d.laTarte === 'pk-provo' && d.emri) pkProvo(d.emri, d.sfide);
+    else if (d.laTarte === 'pk-vende') pkVende(d);
     else if (d.laTarte === 'pk-ofro') { pkOfro = d; pkOfroBtn(); }
-    else if (d.laTarte === 'pk-harro' && d.id) { pkRuaj(pkLista().filter(function (c) { return c.id !== d.id; })); pkHyrBtn(); }
+    else if (d.laTarte === 'pk-harro' && d.id) { pkRuaj(pkLista().filter(function (c) { return c.id !== d.id; })); pkDergoListen(); }
     else if (d.laTarte === 'pk-ok' && d.emri) {
       if (d.id) { var l = pkLista().filter(function (c) { return c.id !== d.id; }); l.push({ id: d.id, emri: d.emri }); pkRuaj(l); }
       if (d.gabim) pkRuaj(pkLista().filter(function (c) { return c.id !== d.gabim; }));
