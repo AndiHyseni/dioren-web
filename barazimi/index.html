@@ -262,7 +262,9 @@
           var xy = pkXY(c.response);
           if (!xy) throw new Error('Ky telefon nuk e dha çelësin në formën e duhur.');
           pkBtn('pkAkt', null);
-          teAplikacioni({ laTarte: 'pk-regjistro', k: { id: b64u(c.rawId), x: xy.x, y: xy.y, pajisja: njPajisja() } });
+          // ruhet menjëherë në pajisje (edhe nëse aplikacioni mbyllet para se Google të përgjigjet); nëse Google e refuzon, hiqet
+          var id = b64u(c.rawId), l = pkLista().filter(function (x) { return x.id !== id; }); l.push({ id: id, emri: o.emri }); pkRuaj(l);
+          teAplikacioni({ laTarte: 'pk-regjistro', k: { id: id, x: xy.x, y: xy.y, pajisja: njPajisja() } });
         }).catch(pkGabim);
       }, function () { localStorage.setItem('lt_pk_jo_' + o.emri, String(Date.now())); pkBtn('pkAkt', null); });
     };
@@ -276,6 +278,7 @@
     else if (d.laTarte === 'pk-harro' && d.id) { pkRuaj(pkLista().filter(function (c) { return c.id !== d.id; })); pkHyrBtn(); }
     else if (d.laTarte === 'pk-ok' && d.emri) {
       if (d.id) { var l = pkLista().filter(function (c) { return c.id !== d.id; }); l.push({ id: d.id, emri: d.emri }); pkRuaj(l); }
+      if (d.gabim) pkRuaj(pkLista().filter(function (c) { return c.id !== d.gabim; }));
       pkOfroBtn();
     }
   });
