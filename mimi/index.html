@@ -56,6 +56,10 @@
   #frameHelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2; background: #fff; color: var(--ink);
     border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100% - 32px); text-align: center; }
   #frameHelp a { color: var(--navy); font-weight: 700; }
+  #njLejo { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 74px); transform: translateX(-50%); z-index: 3; background: #fff; color: var(--ink); border-radius: 14px;
+    padding: 10px 12px 10px 16px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); }
+  #njLejo button { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+  #njLejo .po { background: #da4e73; color: #fff; } #njLejo .jo { background: #f3e8eb; color: #5c2632; }
 </style>
 </head>
 <body>
@@ -111,7 +115,28 @@
     // Aplikacioni lajmëron kur hapet ({mimi:'gati'}). Nëse pas 12 sekondash nuk është hapur (p.sh. pa internet),
     // tregohet një lidhje që e hap drejtpërdrejt.
     var gati = false;
-    window.addEventListener('message', function (e) { if (e.data && e.data.mimi === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); } });
+    window.addEventListener('message', function (e) {
+      if (!e.data) return;
+      if (e.data.mimi === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); setTimeout(ofroNjoftimet, 4000); }
+      else if (e.data.mimi === 'njoftim') shfaqNjoftim(String(e.data.titulli || 'Mimi'), String(e.data.teksti || ''));
+    });
+    // Njoftimet në telefon/kompjuter: prodhimi ditor, shpenzimet, arka dhe ditët pa raport (aplikacioni i dërgon këtu).
+    var swReg = null;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () {});
+    function shfaqNjoftim(t, b) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      var o = { body: b, icon: 'mimi-rreth-192.png', badge: 'mimi-rreth-192.png', tag: t + b };
+      if (swReg && swReg.showNotification) swReg.showNotification(t, o).catch(function () {});
+      else try { new Notification(t, o); } catch (x) {}
+    }
+    function ofroNjoftimet() {
+      if (!('Notification' in window) || Notification.permission !== 'default' || localStorage.getItem('mimi_nj_jo') || document.getElementById('njLejo')) return;
+      var d = document.createElement('div'); d.id = 'njLejo';
+      d.innerHTML = '<span>🔔 Të marrësh njoftime për prodhimin dhe arkën?</span><button class="po">Po</button><button class="jo">Jo</button>';
+      document.body.appendChild(d);
+      d.querySelector('.po').onclick = function () { d.remove(); Notification.requestPermission().then(function (p) { if (p === 'granted') shfaqNjoftim('Njoftimet u aktivizuan', 'Do të njoftoheni për prodhimin ditor, shpenzimet dhe arkën.'); }); };
+      d.querySelector('.jo').onclick = function () { d.remove(); localStorage.setItem('mimi_nj_jo', '1'); };
+    }
     setTimeout(function () {
       if (gati) return;
       var help = document.createElement('div');
