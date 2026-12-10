@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mimi Prodhimi</title>
+<!--
+  Faqja hyrëse e aplikacionit "Mimi Prodhimi" (www.dioren-ks.com/mimi/).
+  Jep ikonën e Mimit kur aplikacioni shtohet në ekranin kryesor (iPhone, Android) ose instalohet në kompjuter,
+  dhe e hap aplikacionin pa shiritin e adresës. Aplikacioni, të dhënat dhe hyrja me PIN mbeten në Google Apps Script (APP_URL).
+-->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="mimi-rreth-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="mimi-rreth-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mimi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#da4e73">
+<script>
+  // Linku i aplikacionit në Google Apps Script. Nëse publikohet ndonjëherë në një link tjetër, ndryshohet vetëm këtu.
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbxjteVbJKxOGXFP5_4ycWDEielH3jIqm6Tc7Pb5UiRP8YR48Rzl8PKrgYuZB7LY4tJOjA/exec';
+  var IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  // Aplikacioni i instaluar (telefon ose kompjuter) e hap Mimi brenda kësaj faqeje, pa shiritin e adresës.
+  // Aplikacioni nuk kërkon llogari Google (vetëm PIN), prandaj hapet edhe brenda kornizës.
+  // ?test=frame vetëm për provë në kompjuter: e hap aplikacionin brenda faqes pa e instaluar.
+  var FRAME_MODE = standalone || /[?&]test=frame/.test(location.search);
+</script>
+<style>
+  :root { --navy: #a53453; --navy-2: #3d1520; --yellow: #ffb3c6; --ink: #2b2326; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 500 16px/1.5 Poppins, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #fff; display: flex; min-height: 100vh;
+    align-items: center; justify-content: center; padding: 32px 20px;
+    background: radial-gradient(1200px 600px at 80% -10%, #da4e73 0%, transparent 60%), linear-gradient(160deg, var(--navy) 0%, var(--navy-2) 100%); }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  .logo { width: 116px; height: 116px; border-radius: 50%; display: block; margin: 0 auto 22px; box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: .02em; margin: 0; }
+  .kick { color: var(--yellow); font-weight: 700; letter-spacing: .18em; font-size: 12px; text-transform: uppercase; margin-bottom: 8px; }
+  .sub { color: rgba(255,255,255,.75); font-size: 15px; margin: 10px 0 28px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; border-radius: 16px; border: 0;
+    background: var(--yellow); color: #111; font: inherit; font-weight: 800; font-size: 18px; text-decoration: none; cursor: pointer; }
+  .btn:active { filter: brightness(.95); }
+  .install { margin-top: 12px; background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.55); }
+  .help { margin-top: 26px; padding: 16px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); text-align: left; font-size: 14px; color: rgba(255,255,255,.85); }
+  .help b { color: #fff; }
+  .help ol { margin: 8px 0 0; padding-left: 20px; }
+  .bar { width: 64px; height: 5px; border-radius: 3px; background: var(--yellow); margin: 22px auto 0; }
+  .hidden { display: none; }
+  /* Aplikacioni i instaluar: Mimi brenda dritares, në gjithë ekranin */
+  body.framed { padding: 0; display: block; background: var(--navy-2); }
+  body.framed main { display: none; }
+  #appFrame { position: fixed; left: 0; right: 0; bottom: 0; top: env(safe-area-inset-top); width: 100%; height: calc(100% - env(safe-area-inset-top)); border: 0; background: #f4f6f9; }
+  #frameHelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2; background: #fff; color: var(--ink);
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100% - 32px); text-align: center; }
+  #frameHelp a { color: var(--navy); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="mimi-rreth-512.png" alt="Mimi">
+  <div class="kick">Ëmbëlsirat e Mimit</div>
+  <h1>Mimi Prodhimi</h1>
+  <p class="sub">Prodhimi, normativat, pagat dhe arka — të gjitha në një vend.</p>
+  <a class="btn" id="go" href="#">Hyr në aplikacion</a>
+  <button class="btn install hidden" id="installBtn" type="button">Instalo aplikacionin</button>
+
+  <div class="help hidden" id="iosHelp">
+    <b>Shtoje në ekranin kryesor të iPhone-it</b>
+    <ol>
+      <li>Hapeni këtë faqe në <b>Safari</b>.</li>
+      <li>Prek butonin <b>Share</b> (katrori me shigjetë lart).</li>
+      <li>Zgjidh <b>Add to Home Screen</b> dhe prek <b>Add</b>. Ikona do të jetë Mimi.</li>
+    </ol>
+  </div>
+  <div class="help hidden" id="androidHelp">
+    <b>Shtoje në ekranin kryesor</b>
+    <ol>
+      <li>Prek <b>⋮</b> lart djathtas në Chrome.</li>
+      <li>Zgjidh <b>Install app</b> (ose <b>Add to Home screen</b>).</li>
+      <li>Prek <b>Install</b>.</li>
+    </ol>
+  </div>
+  <div class="help hidden" id="pcHelp">
+    <b>Instaloje në kompjuter</b>
+    <ol>
+      <li>Në Chrome ose Edge prek ikonën <b>Instalo</b> në fund të shiritit të adresës (ose butonin më lart).</li>
+      <li>Mimi hapet si program më vete, me ikonën e vet në taskbar.</li>
+    </ol>
+  </div>
+  <div class="bar" aria-hidden="true"></div>
+</main>
+<script>
+  document.getElementById('go').href = APP_URL;
+  // "Open in app" nga Chrome e kalon këtë faqe në dritaren e aplikacionit pa e rihapur: atëherë e hapim Mimi brenda faqes,
+  // që të mos dalë shiriti me adresën e Google (lidhja e drejtpërdrejtë del jashtë aplikacionit).
+  function eshteApp() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  if (!FRAME_MODE) {
+    document.getElementById('go').addEventListener('click', function (ev) { if (eshteApp()) { ev.preventDefault(); location.reload(); } });
+    if (window.matchMedia) { var mq = matchMedia('(display-mode: standalone)'); var ndrysho = function (e) { if (e.matches) location.reload(); };
+      if (mq.addEventListener) mq.addEventListener('change', ndrysho); else if (mq.addListener) mq.addListener(ndrysho); }
+  }
+  if (FRAME_MODE) {
+    document.body.classList.add('framed');
+    var f = document.createElement('iframe');
+    f.id = 'appFrame'; f.src = APP_URL; f.title = 'Mimi Prodhimi';
+    f.setAttribute('allow', 'clipboard-write; fullscreen; web-share; camera');
+    document.body.appendChild(f);
+    // Aplikacioni lajmëron kur hapet ({mimi:'gati'}). Nëse pas 12 sekondash nuk është hapur (p.sh. pa internet),
+    // tregohet një lidhje që e hap drejtpërdrejt.
+    var gati = false;
+    window.addEventListener('message', function (e) { if (e.data && e.data.mimi === 'gati') { gati = true; var h = document.getElementById('frameHelp'); if (h) h.remove(); } });
+    setTimeout(function () {
+      if (gati) return;
+      var help = document.createElement('div');
+      help.id = 'frameHelp';
+      help.innerHTML = 'Aplikacioni po vonon. <a href="#" id="reload">Provo përsëri</a> ose <a href="' + APP_URL + '">hape këtu</a>.';
+      document.body.appendChild(help);
+      document.getElementById('reload').onclick = function (ev) { ev.preventDefault(); location.reload(); };
+    }, 12000);
+  } else {
+    if (IS_IOS) document.getElementById('iosHelp').classList.remove('hidden');
+    else if (/Android/.test(navigator.userAgent)) document.getElementById('androidHelp').classList.remove('hidden');
+    else document.getElementById('pcHelp').classList.remove('hidden');
+    // Chrome/Edge: butoni "Instalo aplikacionin" kur shfletuesi e lejon instalimin.
+    var deferred = null, btn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.classList.remove('hidden'); });
+    btn.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; btn.classList.add('hidden'); }); });
+    window.addEventListener('appinstalled', function () { btn.classList.add('hidden'); });
+  }
+</script>
+</body>
+</html>
