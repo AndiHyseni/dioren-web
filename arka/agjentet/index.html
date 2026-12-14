@@ -105,6 +105,17 @@
       document.getElementById('reload').onclick = function (ev) { ev.preventDefault(); location.reload(); };
     }, 12000);
   }
+  // Version 142: radha offline e Stokut ruhet këtu (brenda kësaj faqeje memoria e aplikacionit fshihet kur rihapet).
+  var RUAJ_KEYS = { da_stk_q: 1 };
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if ((d.dioren !== 'ruaj' && d.dioren !== 'merr') || !RUAJ_KEYS[d.key]) return;
+    try {
+      if (d.dioren === 'ruaj') { if (typeof d.val === 'string' && d.val.length < 2000000) localStorage.setItem(d.key, d.val); return; }
+      var msg = { dioren: 'vlera', key: d.key, val: localStorage.getItem(d.key) }, f = document.getElementById('appFrame');
+      if (f) (function dergo(w, n) { try { w.postMessage(msg, '*'); for (var i = 0; i < w.frames.length && n < 4; i++) dergo(w.frames[i], n + 1); } catch (x) {} })(f.contentWindow, 0);
+    } catch (x) {}
+  });
   var go = document.getElementById('go');
   go.href = APP_URL;
   go.addEventListener('click', function (ev) { ev.preventDefault(); hapAplikacionin(); });
