@@ -186,7 +186,15 @@
       njMerrToken();
       if (HAP_NE_FILLIM) { var x = HAP_NE_FILLIM; HAP_NE_FILLIM = null; setTimeout(function () { teAplikacioni(x); }, 300); }
     } else if (d.dioren === 'njoftim') tregoNjoftimin(d);
+    else if ((d.dioren === 'ruaj' || d.dioren === 'merr') && RUAJ_KEYS[d.key]) {
+      // Version 142: radha offline e Stokut ruhet këtu (brenda kësaj faqeje memoria e aplikacionit fshihet kur rihapet).
+      try {
+        if (d.dioren === 'ruaj') { if (typeof d.val === 'string' && d.val.length < 2000000) localStorage.setItem(d.key, d.val); }
+        else teAplikacioni({ dioren: 'vlera', key: d.key, val: localStorage.getItem(d.key) });
+      } catch (x) {}
+    }
   });
+  var RUAJ_KEYS = { da_stk_q: 1 };
   var go = document.getElementById('go');
   go.href = APP_URL;
   go.addEventListener('click', function (ev) { ev.preventDefault(); hapAplikacionin(); });
