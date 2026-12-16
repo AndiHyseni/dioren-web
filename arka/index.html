@@ -195,6 +195,91 @@
     }
   });
   var RUAJ_KEYS = { da_stk_q: 1 };
+  /* ---------- Printimi direkt me Bluetooth (2026-12-16, printeri Rongta RPP30, CPCL) ----------
+     Brenda faqes së Google-it Bluetooth-i është i bllokuar, ndaj aplikacionin e përgatit fletën (bajtët e printerit)
+     dhe e dërgon këtu ({dioren:'btPrinto', b64}); kjo faqe lidhet me printerin (Web Bluetooth, BLE, Chrome) dhe ia dërgon.
+     Herën e parë zgjidhet printeri nga lista (kërkon klikim në këtë faqe: dalja e butonit poshtë). */
+  var BT_SHERBIMET = ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+    '0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb',
+    '0000ae00-0000-1000-8000-00805f9b34fb', '0000ff10-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffb0-0000-1000-8000-00805f9b34fb',
+    '0000ff80-0000-1000-8000-00805f9b34fb', '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '0000180a-0000-1000-8000-00805f9b34fb'];
+  var BT = { dev: null, ch: null, info: '', pune: null, cope: 180 };
+  function btGjendja(t, kl) {
+    var b = document.getElementById('btBox');
+    if (!t) { if (b) b.remove(); return null; }
+    if (!b) {
+      b = document.createElement('div'); b.id = 'btBox';
+      b.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:#fff;color:#18181b;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px 16px;font:500 14px Inter,system-ui,sans-serif;max-width:92vw;text-align:center';
+      document.body.appendChild(b);
+    }
+    b.innerHTML = t; return b;
+  }
+  function btPerAplikacionin(r) { teAplikacioni(Object.assign({ dioren: 'btRez' }, r)); }
+  async function btLidhu(zgjidh) {
+    if (BT.dev && BT.dev.gatt.connected && BT.ch) return;
+    if (!BT.dev && navigator.bluetooth.getDevices) {
+      try { var dd = await navigator.bluetooth.getDevices(), em = localStorage.getItem('da_bt_emri'); BT.dev = dd.filter(function (d) { return d.name === em; })[0] || null; } catch (e) {}
+    }
+    if (!BT.dev) {
+      if (!zgjidh) throw Object.assign(new Error('zgjidh'), { zgjidh: true });
+      BT.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_SHERBIMET });
+      try { localStorage.setItem('da_bt_emri', BT.dev.name || ''); } catch (e) {}
+      BT.dev.addEventListener('gattserverdisconnected', function () { BT.ch = null; });
+    }
+    var srv = await BT.dev.gatt.connect(), ss = await srv.getPrimaryServices(), gjet = null;
+    for (var i = 0; i < ss.length && !gjet; i++) {
+      var cc = []; try { cc = await ss[i].getCharacteristics(); } catch (e) {}
+      for (var j = 0; j < cc.length; j++) { var p = cc[j].properties; if (p.writeWithoutResponse || p.write) { gjet = cc[j]; break; } }
+    }
+    if (!gjet) throw new Error('Printeri u lidh, por nuk u gjet kanali për printim (shërbimet: ' + ss.map(function (s) { return s.uuid.slice(0, 8); }).join(', ') + ').');
+    BT.ch = gjet; BT.info = gjet.service.uuid.slice(0, 8) + '/' + gjet.uuid.slice(0, 8) + (gjet.properties.writeWithoutResponse ? ' wnr' : ' w');
+  }
+  async function btShkruaj(u8) {
+    var ch = BT.ch, pa = ch.properties.writeWithoutResponse, n = 0;
+    for (var o = 0; o < u8.length;) {
+      var c = u8.slice(o, o + BT.cope);
+      try {
+        if (pa) await ch.writeValueWithoutResponse(c); else await ch.writeValueWithResponse(c);
+      } catch (e) {
+        if (BT.cope > 20) { BT.cope = 20; continue; } // pjesë më e vogël kur printeri s'pranon 180 bajtë
+        throw e;
+      }
+      o += c.length;
+      if (++n % 25 === 0) { btGjendja('🖨 Po printohet… ' + Math.round(o * 100 / u8.length) + '%'); await new Promise(function (r) { setTimeout(r, pa ? 20 : 0); }); }
+    }
+  }
+  async function btPrinto(d, ngaKlikimi) {
+    var u8 = Uint8Array.from(atob(d.b64), function (c) { return c.charCodeAt(0); });
+    try {
+      btGjendja('🖨 Po lidhet me printerin…');
+      await btLidhu(ngaKlikimi);
+      btGjendja('🖨 Po printohet…');
+      await btShkruaj(u8);
+      btGjendja('✓ U dërgua te printeri'); setTimeout(function () { btGjendja(''); }, 1800);
+      btPerAplikacionin({ ok: true, info: BT.info, emri: BT.dev && BT.dev.name });
+    } catch (e) {
+      if (e && (e.zgjidh || e.name === 'SecurityError')) {
+        // Herën e parë: zgjedhja e printerit kërkon klikim në këtë faqe.
+        var b = btGjendja('<div style="margin-bottom:10px">Zgjidh printerin <b>RPP30</b> një herë.</div>' +
+          '<button id="btZgj" style="border:0;border-radius:999px;padding:11px 18px;background:#2e7d32;color:#fff;font:600 15px Inter,system-ui,sans-serif">🖨 Lidhu me printerin dhe printo</button>' +
+          ' <button id="btAnulo" style="border:0;background:none;color:#555;font:500 14px Inter,system-ui,sans-serif;padding:10px">Anulo</button>');
+        b.querySelector('#btZgj').onclick = function () { btPrinto(d, true); };
+        b.querySelector('#btAnulo').onclick = function () { btGjendja(''); btPerAplikacionin({ ok: false, msg: 'U anulua.' }); };
+        return;
+      }
+      if (e && e.name === 'NotFoundError') { btGjendja(''); btPerAplikacionin({ ok: false, msg: 'Nuk u zgjodh printeri.' }); return; }
+      BT.ch = null; try { if (BT.dev && BT.dev.gatt.connected) BT.dev.gatt.disconnect(); } catch (x) {}
+      btGjendja(''); btPerAplikacionin({ ok: false, msg: (e && e.message) || String(e), info: BT.info });
+    }
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.dioren === 'btPyet') teAplikacioni({ dioren: 'btMund', mund: !!navigator.bluetooth });
+    else if (d.dioren === 'btPrinto' && typeof d.b64 === 'string') {
+      if (!navigator.bluetooth) { btPerAplikacionin({ ok: false, msg: 'Ky shfletues nuk ka Bluetooth për faqet (përdor Chrome në Android).' }); return; }
+      btPrinto(d, true);
+    } else if (d.dioren === 'btHiq') { BT.dev = null; BT.ch = null; try { localStorage.removeItem('da_bt_emri'); } catch (x) {} }
+  });
   var go = document.getElementById('go');
   go.href = APP_URL;
   go.addEventListener('click', function (ev) { ev.preventDefault(); hapAplikacionin(); });
