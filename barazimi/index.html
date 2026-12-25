@@ -134,7 +134,7 @@
     if (!NJ_MUND || Notification.permission !== 'default' || document.getElementById('njLeje')) return;
     var b = document.createElement('button');
     b.id = 'njLeje'; b.type = 'button'; b.textContent = '🔔 Aktivizo njoftimet';
-    b.style.cssText = 'position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:5;border:0;border-radius:999px;padding:11px 18px;background:#FED12E;color:#352811;font:700 14px Montserrat,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
+    b.style.cssText = 'position:fixed;left:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;border:0;border-radius:999px;padding:11px 18px;background:#FED12E;color:#352811;font:700 14px Montserrat,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
     b.onclick = function () { Notification.requestPermission().then(function (p) { b.remove(); if (p === 'granted') njMerrToken(); }); };
     document.body.appendChild(b);
   }
@@ -339,7 +339,7 @@
       if (!t) { if (b) b.remove(); return null; }
       if (!b) {
         b = document.createElement('div'); b.id = 'btBox';
-        b.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:#F2E8D3;color:#352811;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px 16px;font:600 14px Montserrat,system-ui,sans-serif;max-width:92vw;text-align:center';
+        b.style.cssText = 'position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:#F2E8D3;color:#352811;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px 16px;font:600 14px Montserrat,system-ui,sans-serif;max-width:92vw;text-align:center';
         document.body.appendChild(b);
       }
       b.innerHTML = t; return b;
@@ -409,6 +409,101 @@
         if (!navigator.bluetooth) { btPerAplikacionin({ ok: false, msg: 'Ky shfletues nuk ka Bluetooth për faqet (përdor Chrome në Android).' }); return; }
         btPrinto(d, true);
       } else if (d.laTarte === 'btHiq') { BT.dev = null; BT.ch = null; try { localStorage.removeItem('lt_bt_emri'); } catch (x) {} }
+    });
+  })();
+</script>
+<script>
+  /* Version 109: zëri i asistentit "Pyet". Aplikacioni (brenda kornizave të Google-it) s'ka mikrofon, prandaj e regjistron kjo faqe.
+     {zeri-pyet} → {zeri-mund}; {zeri-vend, w, h, r} → butoni i padukshëm #zTap sipër 🎤 (prekja duhet të ndodhë këtu, sidomos në iPhone);
+     prekja: regjistron dhe ndalet vetë pas heshtjes → {zeri-audio, b64 (WAV 16 kHz mono), sek}; {zeri-luaj, b64} luan përgjigjen; {zeri-ndal}.
+     Gjendja → {zeri-gjendja, g: leje | degjon | dergon | flet | gati}, gabimet → {zeri-gabim, msg}. */
+  (function () {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var MUND = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && AC);
+    var Z = { ctx: null, stream: null, proc: null, src: null, buf: [], rate: 48000, burim: null, t0: 0, foli: 0, hesht: 0, zh: 0, zhN: 0 };
+    function gj(g) { teAplikacioni({ laTarte: 'zeri-gjendja', g: g }); }
+    function ctx() { if (!Z.ctx) Z.ctx = new AC(); if (Z.ctx.state === 'suspended') Z.ctx.resume(); return Z.ctx; }
+    function ndalLuajtjen() { if (Z.burim) { var b = Z.burim; Z.burim = null; try { b.onended = null; b.stop(); } catch (e) {} } }
+    function bip(f, d) { try { var c = ctx(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.value = 0.1; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d); } catch (e) {} }
+    function nis() {
+      ndalLuajtjen();
+      var c = ctx(); // krijohet brenda prekjes: kështu iPhone e lejon edhe zërin e përgjigjes më vonë
+      gj('leje');
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then(function (st) {
+        bip(880, 0.12);
+        Z.stream = st; Z.buf = []; Z.rate = c.sampleRate; Z.t0 = Date.now() + 250; Z.foli = 0; Z.hesht = 0; Z.zh = 0; Z.zhN = 0;
+        Z.src = c.createMediaStreamSource(st); Z.proc = c.createScriptProcessor(4096, 1, 1);
+        var zero = c.createGain(); zero.gain.value = 0;
+        Z.proc.onaudioprocess = function (e) {
+          var t = Date.now() - Z.t0; if (t < 0 || !Z.stream) return; // pa bipin
+          var d = e.inputBuffer.getChannelData(0); Z.buf.push(new Float32Array(d));
+          var q = 0; for (var i = 0; i < d.length; i += 4) q += d[i] * d[i]; var rms = Math.sqrt(q / (d.length / 4));
+          if (t < 400) { Z.zh += rms; Z.zhN++; return; } // zhurma e makinës/lokalit, që pragu të përshtatet
+          var zh = Z.zhN ? Z.zh / Z.zhN : 0.005, fol = Math.max(0.018, zh * 2.5), qet = Math.max(0.01, zh * 1.6);
+          if (rms > fol) { Z.foli = Z.foli || t; Z.hesht = 0; } else if (Z.foli && rms < qet) Z.hesht = Z.hesht || t; else if (rms >= qet) Z.hesht = 0;
+          if ((Z.foli && Z.hesht && t - Z.hesht > 1400) || (!Z.foli && t > 7000) || t > 30000) ndal();
+        };
+        Z.src.connect(Z.proc); Z.proc.connect(zero); zero.connect(c.destination);
+        gj('degjon');
+      }).catch(function (e) {
+        gj('gati');
+        teAplikacioni({ laTarte: 'zeri-gabim', msg: e && e.name === 'NotAllowedError' ? 'Mikrofoni s\'është i lejuar. Lejoje për këtë aplikacion (te cilësimet e telefonit/shfletuesit) dhe provo sërish.' : 'Mikrofoni nuk u hap: ' + ((e && e.message) || e) });
+      });
+    }
+    function ndal(anulo) {
+      if (!Z.stream) return;
+      try { Z.proc.onaudioprocess = null; Z.proc.disconnect(); Z.src.disconnect(); } catch (e) {}
+      Z.stream.getTracks().forEach(function (t) { t.stop(); }); Z.stream = null;
+      var foli = Z.foli, buf = Z.buf; Z.buf = [];
+      if (anulo) return gj('gati');
+      bip(660, 0.1);
+      if (!foli) { gj('gati'); return teAplikacioni({ laTarte: 'zeri-gabim', msg: 'S\'u dëgjua asgjë. Prek 🎤 dhe fol pas sinjalit.' }); }
+      var w = wav16(buf, Z.rate);
+      gj('dergon');
+      teAplikacioni({ laTarte: 'zeri-audio', b64: b64(w), sek: Math.round((w.length - 44) / 32000) });
+    }
+    function wav16(chunks, rate) { // Float32 (rate) → PCM 16-bit 16 kHz mono
+      var len = 0, o = 0, i; for (i = 0; i < chunks.length; i++) len += chunks[i].length;
+      var all = new Float32Array(len); for (i = 0; i < chunks.length; i++) { all.set(chunks[i], o); o += chunks[i].length; }
+      var ratio = rate / 16000, n = Math.floor(len / ratio), out = new Uint8Array(44 + n * 2), dv = new DataView(out.buffer);
+      var w = function (p, t) { for (var k = 0; k < t.length; k++) out[p + k] = t.charCodeAt(k); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+      for (i = 0; i < n; i++) {
+        var a = Math.floor(i * ratio), b = Math.max(a + 1, Math.min(len, Math.floor((i + 1) * ratio))), q = 0; for (var j = a; j < b; j++) q += all[j];
+        var v = Math.max(-1, Math.min(1, q / (b - a))); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      }
+      return out;
+    }
+    function b64(u8) { var t = '', k = 0x8000; for (var i = 0; i < u8.length; i += k) t += String.fromCharCode.apply(null, u8.subarray(i, i + k)); return btoa(t); }
+    function luaj(b) {
+      ndalLuajtjen();
+      var c = ctx(), bin = atob(b), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      c.decodeAudioData(u.buffer, function (ab) {
+        var s = c.createBufferSource(); s.buffer = ab; s.connect(c.destination);
+        s.onended = function () { if (Z.burim === s) { Z.burim = null; gj('gati'); } };
+        Z.burim = s; s.start(0); gj('flet');
+      }, function () { gj('gati'); teAplikacioni({ laTarte: 'zeri-gabim', msg: 'Zëri i përgjigjes nuk u luajt.' }); });
+    }
+    function prekje() {
+      if (Z.stream) return ndal();
+      if (Z.burim) { ndalLuajtjen(); gj('gati'); return; }
+      nis();
+    }
+    function vend(d) {
+      var b = document.getElementById('zTap'), f = document.getElementById('appFrame');
+      if (!d.r || !f || !MUND) { if (b) b.remove(); return; }
+      var r = f.getBoundingClientRect(), offY = Math.max(0, r.height - (d.h || r.height)), offX = Math.max(0, r.width - (d.w || r.width)) / 2;
+      if (!b) { b = document.createElement('button'); b.id = 'zTap'; b.type = 'button'; b.setAttribute('aria-label', 'Pyet me zë'); b.onclick = prekje; document.body.appendChild(b); }
+      b.style.cssText = 'position:fixed;z-index:7;margin:0;padding:0;border:0;background:transparent;-webkit-tap-highlight-color:transparent;cursor:pointer;' +
+        'left:' + (r.left + offX + d.r.x) + 'px;top:' + (r.top + offY + d.r.y) + 'px;width:' + d.r.w + 'px;height:' + d.r.h + 'px';
+    }
+    window.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.laTarte === 'zeri-pyet') teAplikacioni({ laTarte: 'zeri-mund', mund: MUND });
+      else if (d.laTarte === 'zeri-vend') vend(d);
+      else if (d.laTarte === 'zeri-luaj' && typeof d.b64 === 'string') luaj(d.b64);
+      else if (d.laTarte === 'zeri-ndal') { ndal(true); ndalLuajtjen(); gj('gati'); }
     });
   })();
 </script>
